@@ -354,7 +354,9 @@ baseline with errors stated in the clinical unit.
 
 ## Team
 
-> TODO: names and roles (lead + model, data + baselines, evaluation + write-up, demo + video).
+Jonathan Tseng: 
+Chase Huang: 
+(lead + model, data + baselines, evaluation + write-up, demo + video).
 
 ## Credits
 
