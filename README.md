@@ -4,8 +4,10 @@ Estimates systolic (SBP) and diastolic (DBP) blood pressure from a fingertip pul
 
 > **Research demo, not a medical device.** Do not use these estimates to make health decisions.
 
-**Status (Nov 27, 2026):** complete. The held-out test split was scored once (Phase 4), the
-results below are from that run, and a fresh clone reproduces them (see
+**Status (Nov 30, 2026):** complete. The held-out test split was scored in Phase 4, and a
+second time on Nov 30 only to add baseline 3 and the paired significance test, with nothing
+tuned and the earlier models' predictions unchanged (see [Evaluation](#evaluation)). A fresh
+clone reproduces the results (see
 [Reproducing the evaluation](#reproducing-the-evaluation)). `TODO` markers remain only for
 the team, the hosted demo link and the video.
 
@@ -45,7 +47,7 @@ cp .env.example .env                # optional: change where the data is stored
 | `make inspect` | Prints and explains the layout of one record |
 | `make windows` | Cuts 10 s windows, labels SBP/DBP, applies quality filters, makes the split |
 | `make features` | Computes PPG and ECG features per window |
-| `make baselines` | Fits baseline 1 (and baseline 2) on the training split |
+| `make baselines` | Fits baselines 1, 2 and 3 on the training split |
 | `make train` | Tunes the main model on the validation split and saves the best setting |
 | `make eval` | Scores every saved model on the **validation** split |
 | `make final` | Scores every model on the held-out **test** split. Run once for the results below; re-running it after `make all` reproduces them |
@@ -152,6 +154,7 @@ to PPG upstroke in this dataset", not a true physiological pulse arrival time.
 |---|---|
 | Baseline 1 (`mean_baseline`) | Predicts the training mean SBP and DBP for every window. Anything worse than this has learned nothing |
 | Baseline 2 (`pat_linear`) | Pulse arrival time + heart rate into one linear regression for SBP and DBP. A window with no PAT gets the training median |
+| Baseline 3 (`linear_all`) | One linear regression on **the same 16 features the main model gets** (missing values filled with the training median, features scaled). It has no settings to tune. Baselines 1 and 2 see less than the main model; this one shows how much the trees' curved rules add on the same inputs. Added Nov 30, after the first test run (see below) |
 | Main (`hgb`) | `HistGradientBoostingRegressor`, one for SBP and one for DBP, on all the features above. `make train` tries 16 settings (learning rate, number of trees, tree size, smallest leaf), keeps the one with the lowest validation MAE and prints the table |
 
 ## Evaluation
@@ -168,12 +171,27 @@ true, in mmHg) against the invasive arterial pressure:
   so resampling single windows would give an interval that is too narrow.
 
 **What we compare against.** Every model is scored on the same windows as baseline 1 (the
-training mean) and baseline 2 (pulse arrival time + heart rate). The main model is only
-useful if it clearly beats both. `metrics.py` is unit-tested on hand-computed examples.
+training mean), baseline 2 (pulse arrival time + heart rate) and baseline 3 (a linear model
+on the same 16 features as the main model). The main model is only useful if it clearly
+beats all three. We also compare with results published on this dataset (see
+[Compared with published results](#compared-with-published-results)).
+
+**Is a difference real?** A **paired bootstrap test** on the record level: each of 1,000
+resamples draws records with replacement and scores the main model and a baseline on the
+*same* drawn records, giving a 95% interval and a p-value for the difference in MAE. Pairing
+matters because both models find the same patients hard, so that shared difficulty cancels
+out. `metrics.py` is unit-tested on hand-computed examples, including a case where two
+separate intervals overlap but the paired test is clear.
 
 **How.** `make eval` scores validation; `make final` scores the held-out test split once,
 after all tuning is done. Nobody looks at test numbers before that run, and nothing is
 tuned after it.
+
+*One disclosed exception (Nov 30).* After a review we added baseline 3 and the paired test,
+and ran `make final` a second time to score them. Nothing was tuned: baseline 3 has no
+settings, and the main model and baselines 1 and 2 were not touched. Their test predictions
+from the second run are byte-for-byte identical to the first, so every number for them below
+is unchanged.
 
 ### Results
 
@@ -187,6 +205,8 @@ tuning, scored once by `make final`. From `results/metrics.json` (also
 | Baseline 1 | DBP | -0.5 ± 11.2 | 8.7 (7.8–9.5) | 32 / 66 / 90% | D | fail |
 | Baseline 2 | SBP | +0.3 ± 20.8 | 17.1 (15.8–18.3) | 14 / 32 / 51% | D | fail |
 | Baseline 2 | DBP | -0.3 ± 11.0 | 8.4 (7.6–9.3) | 35 / 67 / 90% | D | fail |
+| Baseline 3 | SBP | +0.3 ± 19.1 | 15.1 (13.9–16.4) | 20 / 41 / 59% | D | fail |
+| Baseline 3 | DBP | +0.1 ± 10.7 | 8.2 (7.4–9.0) | 35 / 71 / 90% | D | fail |
 | Main (`hgb`) | SBP | -0.3 ± 15.4 | 10.7 (9.4–11.9) | 40 / 63 / 76% | D | fail |
 | Main (`hgb`) | DBP | +0.6 ± 9.4 | 6.1 (5.3–7.0) | 60 / 81 / 90% | B | fail |
 
@@ -196,9 +216,10 @@ tuning, scored once by `make final`. From `results/metrics.json` (also
 
 **What the numbers mean.** On recordings it had never seen, the main model's typical
 error is 10.7 mmHg for SBP and 6.1 mmHg for DBP. That is roughly half the error of guessing
-the average pressure every time (baseline 1: 19.1 and 8.7), and clearly better than the
-classic pulse-arrival-time formula (baseline 2: 17.1 and 8.4); for both targets the main
-model's 95% confidence interval does not overlap either baseline's. Its estimates are not
+the average pressure every time (baseline 1: 19.1 and 8.7), clearly better than the
+classic pulse-arrival-time formula (baseline 2: 17.1 and 8.4), and better than a linear model
+given the very same 16 features (baseline 3: 15.1 and 8.2). The paired test below shows each
+of these gaps is far larger than chance. Its estimates are not
 biased overall (mean error −0.3 and +0.6 mmHg), but they scatter too widely: the standard
 deviation of the error is 15.4 mmHg for SBP and 9.4 for DBP, above AAMI's limit of 8, so it
 **fails the AAMI criterion for both**, as cuffless methods usually do. By the BHS grades, DBP
@@ -207,6 +228,68 @@ D. The test results are slightly worse than validation (`results/comparison_val.
 expected after choosing the model's settings on validation. In short: much better than the
 baselines **on recordings from patients it may already have seen**, but not accurate enough to
 replace a cuff. On a truly new patient the gain is much smaller; see the leakage check below.
+
+### Is the gain real? Paired bootstrap test
+
+Two confidence intervals that do not overlap are only a rough sign. This tests the
+difference directly: main model's MAE minus each baseline's, on the same test windows, with
+1,000 paired resamples of records. From the `significance` section of `results/metrics.json`
+(also `results/significance_test.md`; validation in `results/significance_val.md`).
+
+| Main model vs. | SBP: difference in MAE (95% CI) | DBP: difference in MAE (95% CI) | p (both) |
+|---|---|---|---|
+| Baseline 1 (training mean) | −8.4 mmHg (−10.1 to −6.8) | −2.5 mmHg (−3.4 to −1.6) | ≤ 0.002 |
+| Baseline 2 (PAT + heart rate) | −6.4 mmHg (−7.8 to −5.1) | −2.3 mmHg (−3.2 to −1.4) | ≤ 0.002 |
+| Baseline 3 (linear, same 16 features) | −4.5 mmHg (−5.6 to −3.4) | −2.1 mmHg (−2.8 to −1.3) | ≤ 0.002 |
+
+Negative means the main model's error is smaller. In all six comparisons, and in the same
+six on validation, not one of the 1,000 resamples went the other way; 0.002 is the smallest
+p-value 1,000 resamples can give. So on this split the main model is better than every
+baseline, including the linear model on the same inputs, by more than chance can explain.
+Baseline 3 shows that the features are not the whole story: on the same inputs, the trees'
+curved rules cut the SBP error by about 4.5 mmHg. What this test cannot fix is *which*
+patients are in the test split; the leakage check below shows that much of the gain comes
+from patients whose other records were in training.
+
+### Compared with published results
+
+The dataset's authors and later groups report results on the same UCI / MIMIC-II data. The
+numbers are not directly comparable, because each study selects records, cuts windows and
+splits the data differently, and the split matters most of all. MAE in mmHg:
+
+| Study | Model | Data and how it was split | SBP MAE | DBP MAE |
+|---|---|---|---:|---:|
+| Kachuee et al. 2017, the dataset's authors | AdaBoost on PPG + ECG features, no calibration | Their own selection: about 942 subjects, 3,663 records. Split protocol not verified (see note) | 11.17 | 5.35 |
+| Dias et al. 2022 | CatBoost on PPG features | All 4 parts; 10-fold CV, windows split at random | 5.37 | 2.52 |
+| Dias et al. 2022 | same | All 4 parts; 10-fold CV, whole records kept together | 11.77 | 5.42 |
+| Dias et al. 2022 | same | 4-fold CV, one Part file per fold (closest to a patient split) | 18.21 | 7.52 |
+| **This project** (`hgb`) | Gradient-boosted trees, 16 PPG + ECG features | Part_1 only; one held-out test split, whole records kept together | **10.7** | **6.1** |
+| This project, leakage check | same | Part_1 train + val; 5-fold CV, blocks of 100 consecutive records | 15.7 | 8.2 |
+
+**What this shows.** With whole records kept together, our result is in line with the
+published ones: SBP a little better than both (10.7 against 11.2 and 11.8), DBP a little
+worse (6.1 against 5.4). Splitting windows at random, as some papers do, roughly halves the
+error (Dias et al.: 5.4 / 2.5), because the model has seen the same recording in training.
+When a whole Part file is held out, the error rises to 18.2 / 7.5, close to guessing the
+average. That matches our own leakage check: the closer the split comes to "a new
+patient", the less of the gain survives.
+
+**Protocol differences, in detail.**
+
+- *Kachuee et al. 2017* (IEEE TBME 64(4):859–869) used their own cleaned selection of
+  MIMIC-II records, estimated MAP as well, and report that DBP and MAP meet the AAMI criterion
+  and DBP reaches BHS grade A. We could not read the full paper (paywalled): the MAE values
+  above are as cited by Farki et al. (2021, Table 5) and Weber-Boisvert et al. (2023), and we
+  did not verify how Kachuee et al. split their data. Our DBP fails AAMI (SD 9.4 > 8) and
+  reaches BHS B. Their earlier paper (ISCAS 2015), which introduced the dataset, reports only
+  BHS grades in its abstract (B for DBP, C for MAP).
+- *Dias et al. 2022* (Computing in Cardiology, vol. 49) used all four parts (12,000 records)
+  and k-fold cross-validation, not a single held-out test split, with their own windowing.
+  They point out the same leakage risk we measured: the dataset has no patient IDs, so one
+  patient can have several records.
+- *This project* uses Part_1 only (3,000 records), 10 s windows with quality filters, and
+  scores one held-out split once. Fewer patients means wider confidence intervals than a
+  study on all four parts.
 
 ### Leakage check: how much of the gain is recognising patients?
 
@@ -368,6 +451,15 @@ Chase Huang:
   license with this credit.
 - **Libraries:** numpy, scipy, h5py, pandas, scikit-learn, matplotlib, streamlit, pytest and
   ruff (versions in `requirements.txt`).
+- **Published results we compare with:** M. Kachuee et al., "Cuffless Blood Pressure
+  Estimation Algorithms for Continuous Health-Care Monitoring", IEEE TBME 64(4):859–869, 2017,
+  doi:10.1109/TBME.2016.2580904; M. Kachuee et al., "Cuff-less high-accuracy calibration-free
+  blood pressure estimation using pulse transit time", IEEE ISCAS 2015, pp. 1006–1009,
+  doi:10.1109/ISCAS.2015.7168806; F. M. Dias et al., "A Machine Learning Approach to Predict
+  Arterial Blood Pressure from Photoplethysmography Signal", Computing in Cardiology 49, 2022
+  (https://cinc.org/archives/2022/pdf/CinC2022-238.pdf). Kachuee's 2017 MAE values as cited by
+  A. Farki et al., arXiv:2110.06996 (2021), and G. Weber-Boisvert et al., Front. Physiol. 14,
+  2023, doi:10.3389/fphys.2023.1126957.
 - **Methods from the literature:** the PPG skewness quality index follows Elgendi (2016);
   the AAMI and BHS criteria come from the published standards.
 - No pretrained models or third-party code are included.
