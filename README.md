@@ -9,7 +9,7 @@ second time on Nov 30 only to add baseline 3 and the paired significance test, w
 tuned and the earlier models' predictions unchanged (see [Evaluation](#evaluation)). A fresh
 clone reproduces the results (see
 [Reproducing the evaluation](#reproducing-the-evaluation)). `TODO` markers remain only for
-the hosted demo link, the video and the team's roles.
+the hosted demo link and the video.
 
 ## The Problem and Who has it
 
@@ -441,9 +441,13 @@ baseline with errors stated in the clinical unit.
 
 ## Team
 
-Jonathan Tseng: 
-Chase Huang: 
-(lead + model, data + baselines, evaluation + write-up, demo + video).
+- **Jonathan Tseng:** project lead and model. Built the data pipeline (download, windows,
+  labels, record-level split), the PPG/ECG features, the baselines, the gradient-boosted model
+  and its tuning, and the first evaluation pipeline and demo.
+- **Chase Huang:** evaluation and write-up. Led the patient-leakage check, the paired
+  significance test, the linear baseline on all features, the comparison with published
+  results and the fresh-environment reproduction check; wrote the README, the write-up, the
+  demo and the video.
 
 ## Credits
 
