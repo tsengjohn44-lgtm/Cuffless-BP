@@ -113,6 +113,20 @@ shows the same numbers as tables. The README's error-analysis numbers come from 
 - `one_point_calibration.<target>` is `null` when too few windows are left to score.
 - `permutation_importance`: rise in MAE (mmHg) when one feature is shuffled, biggest first.
 
+With the main model scored, `metrics.json` also has a `"significance"` list (added Nov 30): a
+paired bootstrap test of the main model against every other model, per target.
+`results/significance_<split>.md` shows the same numbers as a table.
+```json
+"significance": [
+  {"model": "hgb", "versus": "mean_baseline", "target": "sbp",
+   "mae_a": 0.0, "mae_b": 0.0, "diff": 0.0, "diff_ci95": [0.0, 0.0],
+   "p_value": 0.0, "n_resamples": 1000}]
+```
+- `mae_a` is the main model's MAE, `mae_b` the other model's; `diff` = `mae_a` − `mae_b`, in
+  mmHg. Negative means the main model's error is smaller.
+- `diff_ci95` and `p_value` come from 1,000 resamples of records, the same records for both
+  models in each resample. The smallest possible `p_value` is 2 / 1,001 (about 0.002).
+
 ## 7. Demo sample (`evaluate.py --final` → `app/demo.py`)
 `app/sample.npz`, under 10 MB, test windows only, from the main model:
 `ppg` (k, 1250) float32, `record_id` (k,) str, `sbp_true`, `dbp_true`, `sbp_pred`,
