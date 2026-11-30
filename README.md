@@ -114,7 +114,7 @@ one odd beat barely moves the label. Beats must be at least 0.33 s apart (a hear
 **2. Quality filters.** A window is dropped if its labels or its PPG look unreliable. Each
 dropped window is counted under the first filter it fails (`results/window_filters.json`):
 
-| Filter | Windows dropped (Part_1) |
+| Filter | Windows dropped (Part1 ) |
 |---|---|
 | Missing samples (NaN) | 0 |
 | Fewer than 5 beats | 48 |
