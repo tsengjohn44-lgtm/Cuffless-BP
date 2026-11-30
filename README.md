@@ -9,7 +9,7 @@ second time on Nov 30 only to add baseline 3 and the paired significance test, w
 tuned and the earlier models' predictions unchanged (see [Evaluation](#evaluation)). A fresh
 clone reproduces the results (see
 [Reproducing the evaluation](#reproducing-the-evaluation)). `TODO` markers remain only for
-the team, the hosted demo link and the video.
+the hosted demo link, the video and the team's roles.
 
 ## The Problem and Who has it
 
@@ -69,6 +69,10 @@ folder, created a new virtual environment with the pinned packages downloaded fr
 and let `make data` download Part_1 again, reusing nothing from the development checkout.
 `make test`, `make all` and `make final` then rebuilt every committed file in `results/`,
 `splits/` and `app/` byte for byte: afterwards `git status` showed no changed or new files.
+On Nov 30 a second fresh clone (macOS, Python 3.11) passed `make test`, `make all` and
+`make final` again after baseline 3 and the paired test were added. The only changes were the
+new baseline's predictions and figures and the significance tables; every earlier model's
+predictions were byte-identical.
 Run time on a 16-core Apple-silicon Mac (macOS, Python 3.11): installing the packages took
 under a minute, downloading Part_1 about 1.5 minutes, and all other steps except training
 about 2.5 minutes together. Tuning the main model (16 settings) takes about 20 minutes, so the
@@ -460,7 +464,13 @@ Chase Huang:
   (https://cinc.org/archives/2022/pdf/CinC2022-238.pdf). Kachuee's 2017 MAE values as cited by
   A. Farki et al., arXiv:2110.06996 (2021), and G. Weber-Boisvert et al., Front. Physiol. 14,
   2023, doi:10.3389/fphys.2023.1126957.
-- **Methods from the literature:** the PPG skewness quality index follows Elgendi (2016);
+- **Methods from the literature:** the PPG skewness quality index follows M. Elgendi,
+  "Optimal Signal Quality Index for Photoplethysmogram Signals", Bioengineering 3(4):21, 2016,
+  doi:10.3390/bioengineering3040021;
   the AAMI and BHS criteria come from the published standards.
 - No pretrained models or third-party code are included.
-- **AI assistance:** Claude Code helped write the code and this README.
+- **AI assistance:** we used Claude Code (Anthropic) as a coding assistant. It helped write
+  the pipeline code and its unit tests, drafted this README and the write-up, ran the
+  reproduction checks, and found the published results we compare against. Every number in
+  this README comes from files the code writes (see
+  [Where the numbers come from](#reproducing-the-evaluation)), not from the assistant.
