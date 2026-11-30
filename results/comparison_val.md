@@ -6,6 +6,8 @@ Errors on the **validation** split, in mmHg (error = predicted - true), worst to
 | mean_baseline | DBP | 9,369 | 390 | -0.9 | 11.8 | 9.1 (8.3–10.0) | 32% | 66% | 87% | D | fail |
 | pat_linear | SBP | 9,369 | 390 | -1.3 | 21.9 | 17.4 (16.0–19.0) | 18% | 35% | 52% | D | fail |
 | pat_linear | DBP | 9,369 | 390 | -0.7 | 11.5 | 8.8 (8.0–9.7) | 34% | 68% | 87% | D | fail |
+| linear_all | SBP | 9,369 | 390 | -1.6 | 19.4 | 15.1 (13.8–16.5) | 22% | 42% | 59% | D | fail |
+| linear_all | DBP | 9,369 | 390 | -0.7 | 10.7 | 8.0 (7.3–8.8) | 38% | 73% | 89% | D | fail |
 | hgb | SBP | 9,369 | 390 | -0.0 | 14.8 | 10.3 (9.3–11.4) | 41% | 63% | 76% | D | fail |
 | hgb | DBP | 9,369 | 390 | -0.7 | 8.8 | 5.8 (5.1–6.4) | 62% | 84% | 92% | B | fail |
 
