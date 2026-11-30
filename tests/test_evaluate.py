@@ -283,3 +283,20 @@ def test_bin_labels_edges_go_up_and_nan_is_missing():
     labels, order = evaluate.bin_labels(values, [100, 120, 140, 160])
     assert list(labels) == ["< 100", "100–120", "100–120", "120–140", "≥ 160", "≥ 160", "missing"]
     assert order == ["< 100", "100–120", "120–140", "140–160", "≥ 160", "missing"]
+
+
+def test_significance_compares_main_model_with_each_other_model(paths):
+    result = evaluate.run(paths, final=False)
+    rows = result["significance"]
+    assert [(r["model"], r["versus"], r["target"]) for r in rows] == [
+        ("hgb", "constant", "sbp"),
+        ("hgb", "constant", "dbp"),
+    ]
+    for r in rows:
+        # hgb is exact (MAE 0); constant has MAE 7.5 (see the hand-computed test above)
+        assert r["mae_a"] == pytest.approx(0.0, abs=1e-3)
+        assert r["mae_b"] == pytest.approx(7.5)
+        assert r["diff"] == pytest.approx(-7.5, abs=1e-3)
+        assert r["diff_ci95"][1] < 0  # every resample favours hgb
+    table = (paths.results_dir / "significance_val.md").read_text()
+    assert "| hgb | constant | SBP |" in table

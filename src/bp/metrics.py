@@ -122,6 +122,61 @@ def bootstrap_mae_ci(
     return float(lo), float(hi)
 
 
+def paired_bootstrap_mae_diff(
+    err_a: np.ndarray,
+    err_b: np.ndarray,
+    record_ids: ArrayLike,
+    n_resamples: int = N_BOOTSTRAP,
+    seed: int = BOOTSTRAP_SEED,
+) -> dict:
+    """Is model A's MAE really lower than model B's on the same windows? (paired test)
+
+    Two separate confidence intervals that do not overlap is a rough, conservative
+    sign. The direct question is about the difference, MAE(A) - MAE(B), and it should
+    use the fact that both models were scored on the very same windows.
+
+    Each resample draws records with replacement (as in bootstrap_mae_ci) and computes
+    BOTH models' MAE on the same drawn records, so a hard patient makes both models
+    look worse together and cancels out of the difference. Returns:
+      mae_a, mae_b   MAE of each model on all windows (mmHg)
+      diff           mae_a - mae_b; negative means A has the smaller error
+      diff_ci95      2.5th and 97.5th percentiles of the resampled differences
+      p_value        two-sided bootstrap p-value for "no difference": twice the share
+                     of resamples on the far side of 0 from the observed difference,
+                     at most 1. The observed data counts as one more resample, so it is
+                     never 0: with 1,000 resamples the smallest value is 2 / 1,001,
+                     about 0.002, meaning "no resample crossed 0". It cannot say more.
+      n_resamples    how many resamples were drawn
+    """
+    err_a, err_b = np.asarray(err_a, dtype=float), np.asarray(err_b, dtype=float)
+    record_ids = np.asarray(record_ids)
+    if not (err_a.shape == err_b.shape == record_ids.shape):
+        raise ValueError(
+            f"errors and record_ids must line up, got {err_a.shape}, {err_b.shape} and "
+            f"{record_ids.shape}"
+        )
+    _, rec_index = np.unique(record_ids, return_inverse=True)
+    sum_a = np.bincount(rec_index, weights=np.abs(err_a))
+    sum_b = np.bincount(rec_index, weights=np.abs(err_b))
+    n_windows = np.bincount(rec_index)
+    rng = np.random.default_rng(seed)
+    picks = rng.integers(0, len(n_windows), size=(n_resamples, len(n_windows)))
+    n = n_windows[picks].sum(axis=1)
+    diffs = (sum_a[picks].sum(axis=1) - sum_b[picks].sum(axis=1)) / n
+    diff = mae(err_a) - mae(err_b)
+    far_side = np.sum(diffs >= 0) if diff < 0 else np.sum(diffs <= 0)
+    p_value = min(1.0, 2 * (far_side + 1) / (n_resamples + 1))
+    lo, hi = np.percentile(diffs, [2.5, 97.5])
+    return {
+        "mae_a": mae(err_a),
+        "mae_b": mae(err_b),
+        "diff": float(diff),
+        "diff_ci95": [float(lo), float(hi)],
+        "p_value": float(p_value),
+        "n_resamples": int(n_resamples),
+    }
+
+
 def summarize(pred: ArrayLike, true: ArrayLike, record_ids: ArrayLike) -> dict:
     """Every metric for one target (SBP or DBP), keyed as in the data contract, section 6.
     All values are plain Python types, so the dict can go straight into json.dump."""
