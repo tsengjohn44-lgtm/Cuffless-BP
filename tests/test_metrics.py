@@ -224,3 +224,63 @@ def test_one_point_calibration_uses_each_records_first_window():
     np.testing.assert_allclose(before, [11, -4, 9])  # windows #2, #3, #4
     np.testing.assert_allclose(after, [11 - 10, -4 + 5, 9 - 10])
     assert list(ids) == ["x", "y", "x"]
+
+
+# ---------------------------------------------------------------- paired bootstrap
+
+
+def test_paired_bootstrap_by_hand():
+    """Record A: model a is exact, model b is off by 10. Record B: both off by 2.
+
+    Each resample draws 2 records with replacement, the same 2 for both models:
+      A,A (1/4) -> diff 0 - 10 = -10;  A,B or B,A (1/2) -> 1 - 6 = -5;  B,B (1/4) -> 0.
+    Observed diff = MAE(a) - MAE(b) = 1 - 6 = -5. About a quarter of resamples land on
+    0 (the far side, counted), so p is about 2 x 0.25 = 0.5: with only 2 records the
+    gain could be luck.
+    """
+    err_a = np.array([0.0] * 100 + [2.0] * 100)
+    err_b = np.array([10.0] * 100 + [-2.0] * 100)
+    records = np.array(["A"] * 100 + ["B"] * 100)
+
+    r = m.paired_bootstrap_mae_diff(err_a, err_b, records)
+
+    assert r["mae_a"] == pytest.approx(1.0)
+    assert r["mae_b"] == pytest.approx(6.0)
+    assert r["diff"] == pytest.approx(-5.0)
+    assert r["diff_ci95"] == [pytest.approx(-10.0), pytest.approx(0.0)]
+    assert 0.4 < r["p_value"] < 0.6
+
+
+def test_paired_bootstrap_uses_the_pairing():
+    """Records differ a lot in difficulty (shared by both models), but model a is exactly
+    1 mmHg better on every window. The two unpaired MAE intervals overlap widely, yet
+    the paired difference is -1 in every resample, so the test is as sure as it can be."""
+    rng = np.random.default_rng(0)
+    hardness = np.repeat(rng.uniform(5, 30, 40), 10)  # 40 records, 10 windows each
+    records = np.repeat([f"r{i}" for i in range(40)], 10)
+    err_a, err_b = hardness - 1.0, hardness
+
+    lo_a, hi_a = m.bootstrap_mae_ci(err_a, records)
+    lo_b, hi_b = m.bootstrap_mae_ci(err_b, records)
+    r = m.paired_bootstrap_mae_diff(err_a, err_b, records)
+
+    assert lo_b < hi_a  # the separate intervals overlap...
+    # ...but the paired difference is -1 in every resample
+    assert r["diff_ci95"] == [pytest.approx(-1.0), pytest.approx(-1.0)]
+    assert r["p_value"] == pytest.approx(2 / 1001)  # the smallest p 1,000 resamples can give
+
+
+def test_paired_bootstrap_same_model_is_not_significant():
+    rng = np.random.default_rng(2)
+    err = rng.normal(0, 8, 300)
+    records = np.repeat([f"r{i}" for i in range(30)], 10)
+
+    r = m.paired_bootstrap_mae_diff(err, err, records)
+
+    assert r["diff"] == 0.0
+    assert r["p_value"] == 1.0
+
+
+def test_paired_bootstrap_refuses_misaligned_input():
+    with pytest.raises(ValueError, match="line up"):
+        m.paired_bootstrap_mae_diff(np.zeros(3), np.zeros(4), np.array(["a"] * 3))

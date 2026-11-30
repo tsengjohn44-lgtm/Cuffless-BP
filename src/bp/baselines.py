@@ -10,6 +10,14 @@ Plain-language summary:
   Windows with no usable ECG beats have no PAT (about 10%); they get the training median.
   Caveat from features.py: pat_s here likely includes an ECG-to-PPG recording delay that
   differs between records, so this baseline may do little better than baseline 1.
+- Baseline 3 (added Nov 30, after the review): one linear regression on ALL the features
+  the main model gets (16 per window), not just PAT and heart rate. Baselines 1 and 2 see
+  less information than the main model, so beating them does not show that the trees'
+  curved rules help. This one sees the same inputs, so the gap between it and the main
+  model is the value of the non-linear model itself. A missing feature gets the training
+  median; features are scaled to mean 0, SD 1 so no single unit dominates (this does not
+  change a plain linear fit's predictions, only makes its coefficients comparable). It
+  has no settings to tune. Same design as the linear model in tools/leakage_check.py.
 - Each model is fit on the train split only and saved to models/<name>.joblib with
   `predict(X) -> (n, 2)` array, column 0 = SBP, column 1 = DBP, in mmHg (contract §4).
   X is the whole feature table (key columns dropped), as evaluate.py passes it.
@@ -29,6 +37,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 from bp.fileio import atomic_write
 from bp.paths import DATA_DIR, INTERIM_DIR, SPLIT_FILE
@@ -96,6 +105,24 @@ def fit_pat_linear(
     return model, mae(val[TARGETS], model.predict(val[feature_cols]))
 
 
+def make_linear_all(feature_cols: list[str]) -> Pipeline:
+    """Baseline 3: every feature column, missing values filled with the training median,
+    scaled, then one linear regression for SBP and DBP together."""
+    pick = ColumnTransformer([("all", SimpleImputer(strategy="median"), feature_cols)])
+    return Pipeline([("pick", pick), ("scale", StandardScaler()), ("linear", LinearRegression())])
+
+
+def fit_linear_all(
+    table: pd.DataFrame, features: pd.DataFrame, split: dict
+) -> tuple[Pipeline, np.ndarray]:
+    """Fit baseline 3 on the train records; return it and its validation MAE [SBP, DBP]."""
+    data = join_features(table, features)
+    feature_cols = [c for c in features.columns if c not in KEY_COLUMNS]
+    train, val = rows_in(data, split["train"]), rows_in(data, split["val"])
+    model = make_linear_all(feature_cols).fit(train[feature_cols], train[TARGETS])
+    return model, mae(val[TARGETS], model.predict(val[feature_cols]))
+
+
 def save_model(model, name: str, models_dir: Path = MODELS_DIR) -> Path:
     path = models_dir / f"{name}.joblib"
     with atomic_write(path) as f:
@@ -145,6 +172,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     print(f"  validation MAE: SBP {val_mae2[0]:.2f} mmHg, DBP {val_mae2[1]:.2f} mmHg")
     print(f"Wrote {path2}")
+
+    model3, val_mae3 = fit_linear_all(table, features, split)
+    path3 = save_model(model3, "linear_all")
+    n_feat = len(model3.named_steps["linear"].coef_[0])
+    print(f"\nBaseline 3 (linear regression on all {n_feat} features), same train windows:")
+    print(f"  validation MAE: SBP {val_mae3[0]:.2f} mmHg, DBP {val_mae3[1]:.2f} mmHg")
+    print(f"Wrote {path3}")
     return 0
 
 

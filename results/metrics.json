@@ -35,6 +35,40 @@
         "aami_pass": false
       }
     },
+    "linear_all": {
+      "sbp": {
+        "n_windows": 9002,
+        "n_records": 403,
+        "me": 0.334,
+        "sd": 19.139,
+        "mae": 15.14,
+        "mae_ci95": [
+          13.854,
+          16.369
+        ],
+        "pct_within_5": 19.707,
+        "pct_within_10": 41.091,
+        "pct_within_15": 58.831,
+        "bhs_grade": "D",
+        "aami_pass": false
+      },
+      "dbp": {
+        "n_windows": 9002,
+        "n_records": 403,
+        "me": 0.145,
+        "sd": 10.714,
+        "mae": 8.196,
+        "mae_ci95": [
+          7.446,
+          8.978
+        ],
+        "pct_within_5": 35.448,
+        "pct_within_10": 71.018,
+        "pct_within_15": 89.936,
+        "bhs_grade": "D",
+        "aami_pass": false
+      }
+    },
     "mean_baseline": {
       "sbp": {
         "n_windows": 9002,
@@ -472,5 +506,91 @@
         "dbp_mae_rise": 0.041
       }
     ]
-  }
+  },
+  "significance": [
+    {
+      "model": "hgb",
+      "versus": "linear_all",
+      "target": "sbp",
+      "mae_a": 10.656,
+      "mae_b": 15.14,
+      "diff": -4.484,
+      "diff_ci95": [
+        -5.644,
+        -3.421
+      ],
+      "p_value": 0.002,
+      "n_resamples": 1000
+    },
+    {
+      "model": "hgb",
+      "versus": "linear_all",
+      "target": "dbp",
+      "mae_a": 6.117,
+      "mae_b": 8.196,
+      "diff": -2.079,
+      "diff_ci95": [
+        -2.835,
+        -1.28
+      ],
+      "p_value": 0.002,
+      "n_resamples": 1000
+    },
+    {
+      "model": "hgb",
+      "versus": "mean_baseline",
+      "target": "sbp",
+      "mae_a": 10.656,
+      "mae_b": 19.083,
+      "diff": -8.427,
+      "diff_ci95": [
+        -10.107,
+        -6.756
+      ],
+      "p_value": 0.002,
+      "n_resamples": 1000
+    },
+    {
+      "model": "hgb",
+      "versus": "mean_baseline",
+      "target": "dbp",
+      "mae_a": 6.117,
+      "mae_b": 8.652,
+      "diff": -2.535,
+      "diff_ci95": [
+        -3.413,
+        -1.65
+      ],
+      "p_value": 0.002,
+      "n_resamples": 1000
+    },
+    {
+      "model": "hgb",
+      "versus": "pat_linear",
+      "target": "sbp",
+      "mae_a": 10.656,
+      "mae_b": 17.094,
+      "diff": -6.438,
+      "diff_ci95": [
+        -7.764,
+        -5.072
+      ],
+      "p_value": 0.002,
+      "n_resamples": 1000
+    },
+    {
+      "model": "hgb",
+      "versus": "pat_linear",
+      "target": "dbp",
+      "mae_a": 6.117,
+      "mae_b": 8.45,
+      "diff": -2.333,
+      "diff_ci95": [
+        -3.179,
+        -1.442
+      ],
+      "p_value": 0.002,
+      "n_resamples": 1000
+    }
+  ]
 }

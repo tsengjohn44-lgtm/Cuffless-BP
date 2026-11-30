@@ -1,5 +1,5 @@
-"""Baselines 1 (training mean) and 2 (PAT + heart rate, linear): hand-checked numbers,
-train-only fitting, saving."""
+"""Baselines 1 (training mean), 2 (PAT + heart rate, linear) and 3 (linear, all features):
+hand-checked numbers, train-only fitting, saving."""
 
 import joblib
 import numpy as np
@@ -7,9 +7,11 @@ import pandas as pd
 
 from bp.baselines import (
     MeanBaseline,
+    fit_linear_all,
     fit_mean_baseline,
     fit_pat_linear,
     mae,
+    make_linear_all,
     make_pat_linear,
     save_model,
 )
@@ -130,3 +132,35 @@ def test_saved_model_loads_and_predicts(tmp_path):
     loaded = joblib.load(path)
     assert path.name == "mean_baseline.joblib"
     np.testing.assert_allclose(loaded.predict([0, 0]), [[120.0, 80.0]] * 2)
+
+
+def test_linear_all_uses_every_feature_and_train_records_only():
+    """BP built from upstroke_s too, which baseline 2 ignores: baseline 3 must recover it."""
+    X = synthetic_features(30)
+    y = np.column_stack(
+        [100 + 200 * X["upstroke_s"] - 0.2 * X["hr_bpm"], 60 + 50 * X["upstroke_s"]]
+    )
+    records = ["1_0000"] * 10 + ["1_0001"] * 10 + ["1_0002"] * 10
+    table = pd.DataFrame(
+        {"window_id": range(30), "record_id": records, "sbp_mmhg": y[:, 0], "dbp_mmhg": y[:, 1]}
+    )
+    table.loc[10:, ["sbp_mmhg", "dbp_mmhg"]] += 500.0  # val/test labels: wrong on purpose
+    features = X.assign(window_id=range(30), record_id=records)
+    split = {"train": ["1_0000"], "val": ["1_0001"], "test": ["1_0002"]}
+
+    model, val_mae = fit_linear_all(table, features, split)
+
+    np.testing.assert_allclose(model.predict(X), y, atol=1e-6)
+    np.testing.assert_allclose(val_mae, [500.0, 500.0], atol=1e-6)
+
+
+def test_linear_all_fills_a_missing_feature_and_is_plain_scikit_learn(tmp_path):
+    X = synthetic_features(50)
+    model = make_linear_all(list(X.columns)).fit(X, true_bp(X))
+    row = X.iloc[[0]].copy()
+    row.loc[:, "upstroke_s"] = np.nan
+    assert np.isfinite(model.predict(row)).all()
+
+    loaded = joblib.load(save_model(model, "linear_all", models_dir=tmp_path))
+    modules = {type(step).__module__ for _, step in loaded.steps} | {type(loaded).__module__}
+    assert all(m.startswith("sklearn.") for m in modules), modules
